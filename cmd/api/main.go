@@ -13,6 +13,7 @@ import (
 	"habitat/internal/auth"
 	"habitat/internal/config"
 	"habitat/internal/httpapi"
+	"habitat/internal/lists"
 	"habitat/internal/messaging"
 	"habitat/internal/notifications"
 	"habitat/internal/storage/postgres"
@@ -69,6 +70,7 @@ func main() {
 	authSvc := auth.NewService(store, hasher, tm, cfg.RefreshTokenTTL)
 	userSvc := users.NewService(store)
 	messageSvc := messaging.NewService(store)
+	listSvc := lists.NewService(store)
 	notificationSvc := notifications.NewService(store)
 
 	mux := http.NewServeMux()
@@ -110,11 +112,23 @@ func main() {
 	mux.Handle("POST /api/v1/messages/{id}/shares", authMW(httpapi.ShareMessageHandler(messageSvc)))
 	mux.Handle("DELETE /api/v1/messages/{id}/shares/{granteeID}", authMW(httpapi.RevokeMessageShareHandler(messageSvc)))
 
-	// 3.2. Входящие уведомления
+	// 3.2. Списки с отметками
+	mux.Handle("POST /api/v1/lists", authMW(httpapi.CreateListHandler(listSvc)))
+	mux.Handle("GET /api/v1/lists", authMW(httpapi.ListListsHandler(listSvc)))
+	mux.Handle("GET /api/v1/lists/{id}", authMW(httpapi.GetListHandler(listSvc)))
+	mux.Handle("PATCH /api/v1/lists/{id}", authMW(httpapi.UpdateListHandler(listSvc)))
+	mux.Handle("DELETE /api/v1/lists/{id}", authMW(httpapi.DeleteListHandler(listSvc)))
+	mux.Handle("POST /api/v1/lists/{id}/items", authMW(httpapi.AddListItemHandler(listSvc)))
+	mux.Handle("PATCH /api/v1/lists/{id}/items/{itemID}", authMW(httpapi.UpdateListItemHandler(listSvc)))
+	mux.Handle("DELETE /api/v1/lists/{id}/items/{itemID}", authMW(httpapi.DeleteListItemHandler(listSvc)))
+	mux.Handle("POST /api/v1/lists/{id}/shares", authMW(httpapi.ShareListHandler(listSvc)))
+	mux.Handle("DELETE /api/v1/lists/{id}/shares/{granteeID}", authMW(httpapi.RevokeListShareHandler(listSvc)))
+
+	// 3.3. Входящие уведомления
 	mux.Handle("GET /api/v1/notifications", authMW(httpapi.ListNotificationsHandler(notificationSvc)))
 	mux.Handle("POST /api/v1/notifications/{id}/read", authMW(httpapi.MarkNotificationReadHandler(notificationSvc)))
 
-	// 3.3. Административное управление пользователями
+	// 3.4. Административное управление пользователями
 	adminOnly := func(h http.Handler) http.Handler {
 		return authMW(httpapi.RequireRole("admin")(h))
 	}

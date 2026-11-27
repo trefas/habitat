@@ -5,6 +5,7 @@ import "time"
 // Типы сущностей, поддержанные сервером.
 const (
 	EntityTypeMessage = "message"
+	EntityTypeList    = "list"
 )
 
 // Режимы и права передачи доступа.
